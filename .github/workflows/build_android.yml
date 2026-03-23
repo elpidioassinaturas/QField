@@ -158,6 +158,8 @@ jobs:
                 -D APP_PACKAGE_NAME="${{ env.APP_PACKAGE_NAME }}" \
                 -D APP_ICON="${{ env.APP_ICON }}" \
                 -D APP_NAME="${{ env.APP_NAME }}" \
+                -D APP_ICON_PATH="${{ github.workspace }}/branding" \
+                -D APP_THEME_PATH="${{ github.workspace }}/branding/theme.json" \
                 -D NUGET_USERNAME=${{ github.repository_owner }} \
                 -D NUGET_TOKEN=${{ secrets.GITHUB_TOKEN }} \
                 -D SENTRY_IMPORT_PREFIX=/tmp/sentry-android-ndk/jni \
