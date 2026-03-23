@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- This is a placeholder. Replace with actual vector drawable from SVG -->
+    <!-- The raster PNGs will be used as fallback -->
+    <background android:drawable="@color/ic_launcher_background"/>
+    <foreground android:drawable="@drawable/geofield_logo"/>
+</adaptive-icon>

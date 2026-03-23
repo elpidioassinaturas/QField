@@ -1,0 +1,18 @@
+{
+  "primaryColor": "#236C41",
+  "primaryDarkColor": "#174229",
+  "accentColor": "#B45B31",
+  "backgroundColor": "#F5F0E8",
+  "surfaceColor": "#FFFFFF",
+  "errorColor": "#B00020",
+  "onPrimaryColor": "#FFFFFF",
+  "onBackgroundColor": "#1A1A1A",
+  "toolbarColor": "#236C41",
+  "toolbarForegroundColor": "#FFFFFF",
+  "mainMenuBackgroundColor": "#174229",
+  "mainMenuForegroundColor": "#FFFFFF",
+  "warningColor": "#E5903D",
+  "successColor": "#4CAF50",
+  "cloudColor": "#1790D0",
+  "positionColor": "#236C41"
+}

@@ -1,0 +1,187 @@
+---
+name: 📱 Build GeoField INCT
+
+on:
+  push:
+    branches:
+      - master
+      - main
+  workflow_dispatch:
+    inputs:
+      triplet:
+        description: 'Android architecture'
+        required: false
+        default: 'arm64-android'
+        type: choice
+        options:
+          - arm64-android
+          - arm-neon-android
+          - x64-android
+
+env:
+  # ── GeoField INCT Branding ──────────────────────
+  APP_NAME: "GeoField INCT"
+  APP_PACKAGE_NAME: "geofield_inct"
+  APP_ICON: "geofield_logo"
+  APP_VERSION_STR: "1.0.0 - INCT Solos"
+  APK_VERSION_CODE: "1"
+
+jobs:
+  build:
+    name: 🔨 Build APK (${{ matrix.triplet }})
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - triplet: 'arm64-android'
+            qt_arch: 'android_arm64_v8a'
+
+    steps:
+      - name: 🐣 Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: 🧹 Reclaim disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet
+          sudo rm -rf /opt/ghc
+          sudo rm -rf "/usr/local/share/boost"
+          sudo rm -rf "$AGENT_TOOLSDIRECTORY"
+          df . -h
+
+      - name: 🌾 Prepare variables
+        id: vars
+        run: |
+          NDK_VERSION=28.2.13676358
+          echo "JAVA_HOME=${JAVA_HOME_17_X64}" >> $GITHUB_ENV
+          echo "ANDROID_BUILD_TOOLS_VERSION=35.0.1" >> $GITHUB_ENV
+          echo "ANDROID_NDK_VERSION=${NDK_VERSION}" >> $GITHUB_ENV
+          echo "ANDROID_NDK=/usr/local/lib/android/sdk/ndk/${NDK_VERSION}" >> $GITHUB_ENV
+          echo "ANDROID_NDK_HOME=/usr/local/lib/android/sdk/ndk/${NDK_VERSION}" >> $GITHUB_ENV
+          echo "ANDROID_NDK_ROOT=/usr/local/lib/android/sdk/ndk/${NDK_VERSION}" >> $GITHUB_ENV
+          echo "ndk.dir=/usr/local/lib/android/sdk/ndk/${NDK_VERSION}" >> local.properties
+
+          BUILD_ROOT="/home/runner"
+          echo "BUILD_ROOT=${BUILD_ROOT}" >> $GITHUB_ENV
+          echo "BUILD_TYPE=Release" >> $GITHUB_ENV
+          echo "CMAKE_BUILD_DIR=${BUILD_ROOT}/builddir" >> $GITHUB_ENV
+
+      - name: 🎨 Copy branding assets
+        run: |
+          echo "Copying GeoField INCT branding..."
+
+          # Copy Android icons
+          for density in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
+            src="branding/android/drawable-${density}/geofield_logo.png"
+            dest="platform/android/res/drawable-${density}/"
+            if [ -f "$src" ]; then
+              mkdir -p "$dest"
+              cp "$src" "$dest"
+              echo "  ✓ ${dest}geofield_logo.png"
+            fi
+          done
+
+          # Copy vector drawable
+          if [ -f "branding/android/drawable/geofield_logo_vector.xml" ]; then
+            cp "branding/android/drawable/geofield_logo_vector.xml" \
+               "platform/android/res/drawable/"
+            echo "  ✓ drawable/geofield_logo_vector.xml"
+          fi
+
+          # Copy to images/icons
+          mkdir -p images/icons
+          if [ -f "branding/geofield_logo.png" ]; then
+            cp "branding/geofield_logo.png" images/icons/
+            echo "  ✓ images/icons/geofield_logo.png"
+          fi
+
+          echo "✅ Branding assets copied"
+
+      - name: 💎 Setup ruby
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.4'
+          bundler-cache: true
+
+      - name: 🪟 Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: 🐵 Install Mono
+        run: |
+          sudo apt install ca-certificates gnupg
+          sudo gpg --homedir /tmp --no-default-keyring --keyring gnupg-ring:/usr/share/keyrings/mono-official-archive-keyring.gpg --keyserver hkp://keyserver.ubuntu.com:80 --recv-keys 3FA7E0328081BFF6A14DA29AA6A19B38D3D831EF
+          sudo chmod +r /usr/share/keyrings/mono-official-archive-keyring.gpg
+          echo "deb [signed-by=/usr/share/keyrings/mono-official-archive-keyring.gpg] https://download.mono-project.com/repo/ubuntu stable-focal main" | sudo tee /etc/apt/sources.list.d/mono-official-stable.list
+          sudo apt update
+          sudo apt install mono-devel
+
+      - name: 🐩 Install CMake and Ninja
+        uses: lukka/get-cmake@latest
+        with:
+          cmakeVersion: 3.29.0
+
+      - name: 🔨 Prepare build env
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gperf autopoint '^libxcb.*-dev' libxrandr-dev libx11-xcb-dev libsm-dev libegl1-mesa-dev libglu1-mesa-dev libxrender-dev libxi-dev libxkbcommon-dev libxkbcommon-x11-dev autoconf-archive libgstreamer-gl1.0-0 libgstreamer-plugins-base1.0-0 libfuse2 libcups2-dev nasm libltdl-dev
+          wget https://github.com/Kitware/CMake/releases/download/v3.31.6/cmake-3.31.6-linux-x86_64.sh -O /tmp/cmakeinstall.sh
+          chmod +x /tmp/cmakeinstall.sh
+          sudo /tmp/cmakeinstall.sh --prefix=/usr/local --exclude-subdir
+          rm /tmp/cmakeinstall.sh
+
+      - name: 📐 Download sentry libs
+        run: |
+          mkdir /tmp/sentry-android-ndk
+          wget https://repo1.maven.org/maven2/io/sentry/sentry-android-ndk/7.22.5/sentry-android-ndk-7.22.5.aar -O /tmp/sentry.zip
+          unzip /tmp/sentry.zip -d /tmp/sentry-android-ndk
+
+      - name: 🌱 Configure (CMake)
+        run: |
+          cmake -S "${{ github.workspace }}" \
+                -B "${CMAKE_BUILD_DIR}" \
+                -G Ninja \
+                -D CMAKE_BUILD_TYPE=${{ env.BUILD_TYPE }} \
+                -D ANDROID_SDK_ROOT=${ANDROID_SDK_ROOT} \
+                -D ANDROID_NDK_VERSION="${ANDROID_NDK_VERSION}" \
+                -D ANDROID_BUILD_TOOLS_VERSION="${ANDROID_BUILD_TOOLS_VERSION}" \
+                -D VCPKG_TARGET_TRIPLET="${{ matrix.triplet }}" \
+                -D VCPKG_INSTALL_OPTIONS="--allow-unsupported" \
+                -D WITH_ALL_FILES_ACCESS="OFF" \
+                -D WITH_SPIX=OFF \
+                -D APP_VERSION="" \
+                -D APK_VERSION_CODE="${{ env.APK_VERSION_CODE }}" \
+                -D APP_VERSION_STR="${{ env.APP_VERSION_STR }}" \
+                -D APP_PACKAGE_NAME="${{ env.APP_PACKAGE_NAME }}" \
+                -D APP_ICON="${{ env.APP_ICON }}" \
+                -D APP_NAME="${{ env.APP_NAME }}" \
+                -D NUGET_USERNAME=${{ github.repository_owner }} \
+                -D NUGET_TOKEN=${{ secrets.GITHUB_TOKEN }} \
+                -D SENTRY_IMPORT_PREFIX=/tmp/sentry-android-ndk/jni \
+                -D VCPKG_INSTALL_OPTIONS="--x-abi-tools-use-exact-versions"
+
+      - name: 📑 Upload build logs (on failure)
+        uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: build-logs-${{ matrix.triplet }}
+          path: ${{ env.CMAKE_BUILD_DIR }}/**/*.log
+
+      - name: 🌋 Build
+        run: |
+          cmake --build "${CMAKE_BUILD_DIR}" --config ${{ env.BUILD_TYPE }}
+
+      - name: 📦 Package APK (unsigned)
+        run: |
+          cmake --build "${CMAKE_BUILD_DIR}" --target bundle --config Release
+
+      - name: 📤 Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: geofield-inct-${{ matrix.triplet }}
+          path: |
+            ${{ env.CMAKE_BUILD_DIR }}/src/app/android-build/build/outputs/apk/**/*.apk
+          retention-days: 30
